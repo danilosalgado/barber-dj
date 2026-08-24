@@ -1,0 +1,254 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------------------
+   BARBER OS — design system
+
+   Direção: luxo discreto. Preto profundo, papel envelhecido, dourado só
+   como fio. Nada de gradiente colorido, nada de sombra roxa. A referência
+   mental é alfaiataria e bar de uísque, não dashboard genérico.
+--------------------------------------------------------------------------- */
+
+@theme {
+  /* Superfícies */
+  --color-ink-950: #0b0b0b;
+  --color-ink-900: #101010;
+  --color-ink-850: #141414;
+  --color-ink-800: #1c1c1c;
+  --color-ink-700: #262626;
+  --color-ink-600: #333333;
+
+  /* Texto */
+  --color-bone-50: #f4f1ea;
+  --color-bone-200: #ddd8cc;
+  --color-bone-400: #a9a49a;
+  --color-bone-600: #6f6b64;
+
+  /* Acento */
+  --color-brass-300: #d8c48d;
+  --color-brass-400: #c9ae70;
+  --color-brass-500: #b89b5e;
+  --color-brass-600: #967d46;
+
+  /* Semânticos */
+  --color-success: #4f9d69;
+  --color-warning: #c9962f;
+  --color-danger: #b4472f;
+
+  --font-display: Georgia, "Times New Roman", serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --radius-card: 4px;
+}
+
+@layer base {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--color-ink-950);
+    color: var(--color-bone-50);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--color-brass-500);
+    color: var(--color-ink-950);
+  }
+
+  /* Foco visível de verdade — acessibilidade não é opcional. */
+  :focus-visible {
+    outline: 2px solid var(--color-brass-500);
+    outline-offset: 2px;
+  }
+
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+}
+
+@layer components {
+  .display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+  }
+
+  /* Rótulo de seção: maiúsculas espaçadas, o "capítulo" da página. */
+  .eyebrow {
+    font-size: 0.6875rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--color-brass-500);
+  }
+
+  .hairline {
+    border-top: 1px solid color-mix(in srgb, var(--color-bone-50) 10%, transparent);
+  }
+
+  .card {
+    background-color: var(--color-ink-850);
+    border: 1px solid color-mix(in srgb, var(--color-bone-50) 8%, transparent);
+    border-radius: var(--radius-card);
+    transition:
+      border-color 180ms ease,
+      background-color 180ms ease,
+      transform 180ms ease;
+  }
+
+  .card-interactive:hover {
+    border-color: color-mix(in srgb, var(--color-brass-500) 55%, transparent);
+    background-color: var(--color-ink-800);
+  }
+
+  .card-selected {
+    border-color: var(--color-brass-500);
+    background-color: var(--color-ink-800);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0.9rem 1.6rem;
+    border-radius: var(--radius-card);
+    transition: all 180ms ease;
+    cursor: pointer;
+  }
+
+  .btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background-color: var(--color-brass-500);
+    color: var(--color-ink-950);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--color-brass-400);
+  }
+
+  .btn-ghost {
+    border: 1px solid color-mix(in srgb, var(--color-bone-50) 18%, transparent);
+    color: var(--color-bone-50);
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    border-color: var(--color-brass-500);
+    color: var(--color-brass-400);
+  }
+
+  .field {
+    width: 100%;
+    background-color: var(--color-ink-900);
+    border: 1px solid color-mix(in srgb, var(--color-bone-50) 12%, transparent);
+    border-radius: var(--radius-card);
+    padding: 0.85rem 1rem;
+    color: var(--color-bone-50);
+    font-size: 0.95rem;
+    transition: border-color 160ms ease;
+  }
+
+  .field::placeholder {
+    color: var(--color-bone-600);
+  }
+
+  .field:focus {
+    border-color: var(--color-brass-500);
+    outline: none;
+  }
+
+  .field-error {
+    border-color: var(--color-danger);
+  }
+
+  /* Grade de horários — o elemento mais tocado do produto. */
+  .slot {
+    padding: 0.75rem 0.25rem;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+    border: 1px solid color-mix(in srgb, var(--color-bone-50) 12%, transparent);
+    border-radius: var(--radius-card);
+    background-color: var(--color-ink-900);
+    color: var(--color-bone-50);
+    transition: all 150ms ease;
+    cursor: pointer;
+  }
+
+  .slot:hover:not(:disabled) {
+    border-color: var(--color-brass-500);
+    color: var(--color-brass-300);
+  }
+
+  .slot-selected {
+    background-color: var(--color-brass-500);
+    border-color: var(--color-brass-500);
+    color: var(--color-ink-950);
+    font-weight: 600;
+  }
+
+  .slot:disabled {
+    opacity: 0.25;
+    cursor: not-allowed;
+    text-decoration: line-through;
+  }
+
+  .skeleton {
+    background: linear-gradient(
+      90deg,
+      var(--color-ink-850) 25%,
+      var(--color-ink-800) 50%,
+      var(--color-ink-850) 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.4s infinite;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-rise {
+  animation: rise 320ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
