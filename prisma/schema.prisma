@@ -1,0 +1,603 @@
+// BARBER OS — schema de dados
+// Multi-tenant por `organizationId`. Toda query de aplicação passa por
+// src/server/tenant.ts, que injeta o escopo do tenant.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Organização / tenant
+// ---------------------------------------------------------------------------
+
+model Organization {
+  id        String  @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String  @unique
+  tagline   String?
+  about     String?
+  logoUrl   String?
+  brandHex  String  @default("#B89B5E")
+  timezone  String  @default("America/Sao_Paulo")
+  whatsapp  String?
+  instagram String?
+
+  // Política operacional
+  noShowAfterMinutes    Int     @default(10)
+  cancelFreeUntilHours  Int     @default(4)
+  minLeadTimeMinutes    Int     @default(30)
+  maxAdvanceDays        Int     @default(60)
+  slotStepMinutes       Int     @default(15)
+  requireDeposit        Boolean @default(false)
+  depositPercent        Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users        User[]
+  locations    Location[]
+  barbers      Barber[]
+  services     Service[]
+  clients      Client[]
+  appointments Appointment[]
+  payments     Payment[]
+  reviews      Review[]
+  auditLogs    AuditLog[]
+  messages     OutboundMessage[]
+  waitlist     WaitlistEntry[]
+
+  @@map("organizations")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MANAGER
+  BARBER
+  RECEPTIONIST
+}
+
+model User {
+  id             String  @id @default(uuid()) @db.Uuid
+  organizationId String  @db.Uuid
+  name           String
+  email          String
+  passwordHash   String
+  role           Role    @default(BARBER)
+  active         Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  barber       Barber?
+
+  @@unique([organizationId, email])
+  @@index([organizationId])
+  @@map("users")
+}
+
+// ---------------------------------------------------------------------------
+// Unidades e horário de funcionamento
+// ---------------------------------------------------------------------------
+
+model Location {
+  id             String  @id @default(uuid()) @db.Uuid
+  organizationId String  @db.Uuid
+  name           String
+  slug           String
+  headline       String?
+  addressLine    String
+  district       String?
+  city           String
+  state          String
+  zipCode        String?
+  phone          String?
+  latitude       Float?
+  longitude      Float?
+  photoUrl       String?
+  notes          String?
+  active         Boolean @default(true)
+  sortOrder      Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  businessHours BusinessHour[]
+  barbers       Barber[]
+  appointments  Appointment[]
+  blockedTimes  BlockedTime[]
+  waitlist      WaitlistEntry[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId])
+  @@map("locations")
+}
+
+/// weekday: 0 = domingo ... 6 = sábado. Minutos desde a meia-noite local.
+model BusinessHour {
+  id         String  @id @default(uuid()) @db.Uuid
+  locationId String  @db.Uuid
+  weekday    Int
+  openMin    Int
+  closeMin   Int
+  /// Último horário em que um atendimento pode COMEÇAR (ex.: sábado fecha 19h
+  /// mas o último atendimento começa 18h). Nulo = usa closeMin.
+  lastEntryMin Int?
+  closed     Boolean @default(false)
+
+  location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@unique([locationId, weekday])
+  @@map("business_hours")
+}
+
+// ---------------------------------------------------------------------------
+// Profissionais
+// ---------------------------------------------------------------------------
+
+model Barber {
+  id             String  @id @default(uuid()) @db.Uuid
+  organizationId String  @db.Uuid
+  locationId     String  @db.Uuid
+  userId         String? @unique @db.Uuid
+  name           String
+  nickname       String?
+  bio            String?
+  specialties    String[] @default([])
+  photoUrl       String?
+  ratingAvg      Float   @default(0)
+  ratingCount    Int     @default(0)
+  servedCount    Int     @default(0)
+  /// Comissão padrão em % quando o serviço não define uma própria.
+  commissionPct  Int     @default(40)
+  active         Boolean @default(true)
+  sortOrder      Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization  Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  location      Location        @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  user          User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  workingHours  WorkingHour[]
+  timeOff       TimeOff[]
+  services      BarberService[]
+  appointments  Appointment[]
+  blockedTimes  BlockedTime[]
+  commissions   Commission[]
+  reviews       Review[]
+
+  @@index([organizationId])
+  @@index([locationId])
+  @@map("barbers")
+}
+
+model WorkingHour {
+  id        String  @id @default(uuid()) @db.Uuid
+  barberId  String  @db.Uuid
+  weekday   Int
+  startMin  Int
+  endMin    Int
+  /// Intervalo (almoço) opcional dentro do turno.
+  breakStartMin Int?
+  breakEndMin   Int?
+  dayOff    Boolean @default(false)
+
+  barber Barber @relation(fields: [barberId], references: [id], onDelete: Cascade)
+
+  @@unique([barberId, weekday])
+  @@map("working_hours")
+}
+
+enum TimeOffKind {
+  VACATION
+  SICK_LEAVE
+  PERSONAL
+  TRAINING
+}
+
+model TimeOff {
+  id       String      @id @default(uuid()) @db.Uuid
+  barberId String      @db.Uuid
+  kind     TimeOffKind @default(PERSONAL)
+  startsAt DateTime
+  endsAt   DateTime
+  reason   String?
+
+  createdAt DateTime @default(now())
+
+  barber Barber @relation(fields: [barberId], references: [id], onDelete: Cascade)
+
+  @@index([barberId, startsAt])
+  @@map("time_off")
+}
+
+/// Bloqueio pontual de agenda: reunião, manutenção, evento da unidade.
+/// Se `barberId` for nulo, bloqueia a unidade inteira.
+model BlockedTime {
+  id         String   @id @default(uuid()) @db.Uuid
+  locationId String   @db.Uuid
+  barberId   String?  @db.Uuid
+  startsAt   DateTime
+  endsAt     DateTime
+  reason     String?
+
+  createdAt DateTime @default(now())
+
+  location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  barber   Barber?  @relation(fields: [barberId], references: [id], onDelete: Cascade)
+
+  @@index([locationId, startsAt])
+  @@map("blocked_times")
+}
+
+// ---------------------------------------------------------------------------
+// Serviços
+// ---------------------------------------------------------------------------
+
+enum ServiceCategory {
+  CABELO
+  BARBA
+  COMBO
+  INFANTIL
+  TRATAMENTO
+  OUTRO
+}
+
+model Service {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @db.Uuid
+  name           String
+  slug           String
+  description    String?
+  category       ServiceCategory @default(CABELO)
+  /// Preço em centavos. Nunca usar float para dinheiro.
+  priceCents     Int
+  durationMin    Int
+  /// Folga após o serviço (higienização da cadeira, etc.).
+  bufferMin      Int             @default(0)
+  commissionPct  Int?
+  imageUrl       String?
+  featured       Boolean         @default(false)
+  active         Boolean         @default(true)
+  sortOrder      Int             @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  barbers      BarberService[]
+  appointments AppointmentService[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId])
+  @@map("services")
+}
+
+/// Habilita um profissional a executar um serviço, com preço/duração próprios
+/// quando ele cobra diferente do padrão da casa.
+model BarberService {
+  barberId          String @db.Uuid
+  serviceId         String @db.Uuid
+  priceCentsOverride Int?
+  durationMinOverride Int?
+
+  barber  Barber  @relation(fields: [barberId], references: [id], onDelete: Cascade)
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([barberId, serviceId])
+  @@map("barber_services")
+}
+
+// ---------------------------------------------------------------------------
+// Clientes — criados na hora da confirmação, sem cadastro prévio
+// ---------------------------------------------------------------------------
+
+model Client {
+  id             String  @id @default(uuid()) @db.Uuid
+  organizationId String  @db.Uuid
+  name           String
+  /// E.164 sem "+" (ex.: 5511999998888). Chave natural do cliente.
+  phone          String
+  email          String?
+  document       String?
+  birthDate      DateTime?
+  notes          String?
+  tags           String[] @default([])
+  marketingOptIn Boolean  @default(false)
+
+  visitsCount    Int      @default(0)
+  totalSpentCents Int     @default(0)
+  lastVisitAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  appointments Appointment[]
+  reviews      Review[]
+  messages     OutboundMessage[]
+  waitlist     WaitlistEntry[]
+
+  @@unique([organizationId, phone])
+  @@index([organizationId, lastVisitAt])
+  @@map("clients")
+}
+
+// ---------------------------------------------------------------------------
+// Agendamentos
+// ---------------------------------------------------------------------------
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  CHECKED_IN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum BookingChannel {
+  ONLINE
+  WALK_IN
+  PHONE
+  WHATSAPP
+  ADMIN
+}
+
+model Appointment {
+  id             String            @id @default(uuid()) @db.Uuid
+  organizationId String            @db.Uuid
+  locationId     String            @db.Uuid
+  barberId       String            @db.Uuid
+  clientId       String            @db.Uuid
+
+  /// Código curto legível, dito por telefone ("BJ7K2M").
+  code           String            @unique
+  /// Token opaco do link de gerenciamento sem login: /b/<token>
+  manageToken    String            @unique
+
+  startsAt       DateTime
+  endsAt         DateTime
+  status         AppointmentStatus @default(CONFIRMED)
+  channel        BookingChannel    @default(ONLINE)
+
+  /// Snapshot do preço no momento da reserva — o preço do serviço pode mudar.
+  totalCents     Int
+  depositCents   Int               @default(0)
+  clientNote     String?
+  internalNote   String?
+
+  checkedInAt    DateTime?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  cancelledAt    DateTime?
+  cancelledBy    String?
+  cancelReason   String?
+
+  reminder24hSentAt DateTime?
+  reminder2hSentAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  location     Location             @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  barber       Barber               @relation(fields: [barberId], references: [id], onDelete: Restrict)
+  client       Client               @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  services     AppointmentService[]
+  payments     Payment[]
+  commissions  Commission[]
+  review       Review?
+
+  @@index([organizationId, startsAt])
+  @@index([barberId, startsAt])
+  @@index([locationId, startsAt])
+  @@index([clientId, startsAt])
+  @@map("appointments")
+}
+
+/// Snapshot dos serviços contratados. Nome e preço são congelados aqui.
+model AppointmentService {
+  id            String @id @default(uuid()) @db.Uuid
+  appointmentId String @db.Uuid
+  serviceId     String @db.Uuid
+  nameSnapshot  String
+  priceCents    Int
+  durationMin   Int
+  commissionPct Int
+  position      Int    @default(0)
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  service     Service     @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@index([appointmentId])
+  @@map("appointment_services")
+}
+
+// ---------------------------------------------------------------------------
+// Financeiro
+// ---------------------------------------------------------------------------
+
+enum PaymentMethod {
+  PIX
+  CASH
+  DEBIT_CARD
+  CREDIT_CARD
+  ONLINE
+  OTHER
+}
+
+enum PaymentKind {
+  DEPOSIT
+  FULL
+  REMAINDER
+  REFUND
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model Payment {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @db.Uuid
+  appointmentId  String        @db.Uuid
+  kind           PaymentKind   @default(FULL)
+  method         PaymentMethod
+  status         PaymentStatus @default(PENDING)
+  amountCents    Int
+  tipCents       Int           @default(0)
+  discountCents  Int           @default(0)
+  /// Identificador no gateway externo, quando houver.
+  externalId     String?
+  paidAt         DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  appointment  Appointment  @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, paidAt])
+  @@map("payments")
+}
+
+model Commission {
+  id            String @id @default(uuid()) @db.Uuid
+  appointmentId String @db.Uuid
+  barberId      String @db.Uuid
+  baseCents     Int
+  percent       Int
+  amountCents   Int
+  paidOut       Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  barber      Barber      @relation(fields: [barberId], references: [id], onDelete: Cascade)
+
+  @@index([barberId, createdAt])
+  @@map("commissions")
+}
+
+// ---------------------------------------------------------------------------
+// Relacionamento
+// ---------------------------------------------------------------------------
+
+model Review {
+  id             String  @id @default(uuid()) @db.Uuid
+  organizationId String  @db.Uuid
+  appointmentId  String  @unique @db.Uuid
+  clientId       String  @db.Uuid
+  barberId       String  @db.Uuid
+  rating         Int
+  comment        String?
+  /// true quando o cliente foi encaminhado para avaliar publicamente.
+  routedToPublic Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  appointment  Appointment  @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  client       Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  barber       Barber       @relation(fields: [barberId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@map("reviews")
+}
+
+enum MessageTemplate {
+  BOOKING_CONFIRMED
+  REMINDER_24H
+  REMINDER_2H
+  CANCELLED
+  RESCHEDULED
+  POST_SERVICE
+  WINBACK
+  BIRTHDAY
+  WAITLIST_SLOT_OPEN
+}
+
+enum MessageStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+model OutboundMessage {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @db.Uuid
+  clientId       String?         @db.Uuid
+  channel        String          @default("whatsapp")
+  template       MessageTemplate
+  toPhone        String
+  body           String
+  status         MessageStatus   @default(QUEUED)
+  providerId     String?
+  error          String?
+  sentAt         DateTime?
+
+  createdAt DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client       Client?      @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@map("outbound_messages")
+}
+
+model WaitlistEntry {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  locationId     String   @db.Uuid
+  clientId       String   @db.Uuid
+  serviceIds     String[] @default([])
+  barberId       String?  @db.Uuid
+  desiredDate    DateTime
+  earliestMin    Int      @default(0)
+  latestMin      Int      @default(1439)
+  notifiedAt     DateTime?
+  resolvedAt     DateTime?
+
+  createdAt DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  location     Location     @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  client       Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, desiredDate])
+  @@map("waitlist_entries")
+}
+
+model AuditLog {
+  id             String  @id @default(uuid()) @db.Uuid
+  organizationId String  @db.Uuid
+  actorType      String
+  actorId        String?
+  action         String
+  entity         String
+  entityId       String
+  metadata       Json?
+  ip             String?
+
+  createdAt DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([entity, entityId])
+  @@map("audit_logs")
+}
