@@ -46,6 +46,7 @@ npm install
 
 cp .env.example .env
 # edite DATABASE_URL e BOOKING_TOKEN_SECRET
+# (opcional) defina ANTHROPIC_API_KEY para ligar o assistente de IA do painel
 
 npm run db:push     # cria as tabelas
 npm run db:seed     # carrega a barbearia de demonstração
@@ -71,7 +72,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 ### Testes
 
 ```bash
-npm test        # 24 testes do motor de disponibilidade
+npm test        # 30 testes — motor de disponibilidade + datas do assistente
 npm run typecheck
 ```
 
@@ -98,7 +99,8 @@ src/
 │   ├── payments.ts               fechamento de caixa e comissão
 │   ├── messaging.ts              WhatsAppProvider (abstração)
 │   ├── admin-queries.ts          KPIs e insights
-│   └── audit.ts                  trilha de auditoria
+│   ├── audit.ts                  trilha de auditoria
+│   └── assistant/                agente de IA do painel — só leitura
 │
 ├── app/             # rotas Next.js (App Router)
 │   ├── api/                      contratos validados com Zod
@@ -159,6 +161,9 @@ grade já atualizada, em vez de deixá-lo tentando confirmar no vazio.
 - [x] Camada de mensageria abstrata + fila persistida
 - [x] Trilha de auditoria, rate limiting, validação Zod server-side
 - [x] Seed com 3 unidades, 12 profissionais, 300 clientes e agenda de 15 dias
+- [x] Assistente de IA no painel — chat com tool-use sobre a Claude API,
+      **somente leitura** (resumo do dia, agenda, clientes, ranking de
+      profissionais). Ver `docs/IA.md`
 
 ## O que ficou para as próximas fases
 
@@ -167,7 +172,9 @@ Deliberadamente fora do MVP — a base já está preparada para receber:
 - Autenticação do painel e RBAC completo (o schema já tem `Role` e `User`)
 - Integração real de WhatsApp (basta implementar `WhatsAppProvider`)
 - Gateway de pagamento (basta implementar `PaymentGateway`)
-- Automation builder visual, módulo de IA, estoque, fidelidade
+- Ferramentas de **escrita** no assistente de IA (cancelar/remarcar por
+  chat), com confirmação explícita na UI — hoje ele só lê
+- Automation builder visual, estoque, fidelidade
 - Agenda com drag-and-drop, relatórios exportáveis
 
 > Nota sobre o painel: nesta fase ele opera sobre a primeira organização do

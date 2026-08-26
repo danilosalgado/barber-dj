@@ -22,6 +22,8 @@ export const ERROR_MESSAGES = {
   PERMISSION_DENIED: "Você não tem permissão para essa ação.",
   RATE_LIMITED: "Muitas tentativas seguidas. Aguarde um instante e tente de novo.",
   VALIDATION_ERROR: "Confira os dados preenchidos.",
+  AI_NOT_CONFIGURED: "Assistente de IA não configurado. Defina ANTHROPIC_API_KEY no servidor.",
+  AI_UNAVAILABLE: "O assistente não respondeu a tempo. Tente novamente em instantes.",
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_MESSAGES;
@@ -55,6 +57,10 @@ function defaultStatus(code: ErrorCode): number {
       return 403;
     case "RATE_LIMITED":
       return 429;
+    case "AI_NOT_CONFIGURED":
+      return 503;
+    case "AI_UNAVAILABLE":
+      return 502;
     case "SERVICE_NOT_FOUND":
     case "LOCATION_NOT_FOUND":
     case "CLIENT_NOT_FOUND":

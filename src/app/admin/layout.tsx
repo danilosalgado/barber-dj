@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { AiAssistant } from "@/components/ai-assistant";
+
 const NAV = [
   { href: "/admin", label: "Dashboard" },
   { href: "/admin/agenda", label: "Agenda" },
@@ -28,6 +30,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
       </header>
       {children}
+      <AiAssistant />
     </div>
   );
 }

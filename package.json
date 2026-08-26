@@ -21,6 +21,7 @@
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.65.0",
     "@prisma/client": "^6.2.1",
     "next": "^15.1.6",
     "react": "^19.0.0",
@@ -37,5 +38,12 @@
     "tsx": "^4.19.2",
     "typescript": "^5.9.3",
     "vitest": "^2.1.9"
+  },
+  "allowScripts": {
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "esbuild@0.28.2": true,
+    "esbuild@0.21.5": true,
+    "prisma@6.19.3": true
   }
 }

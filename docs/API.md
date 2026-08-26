@@ -117,3 +117,43 @@ Respeita a janela de cortesia (`cancelFreeUntilHours`). Fora do prazo:
 
 Atualiza o agendamento existente — não cria cliente novo, não duplica
 histórico, e registra a mudança na auditoria.
+
+---
+
+## `POST /api/admin/assistant`
+
+Pergunta ao assistente de IA do painel (ver `docs/IA.md`). Somente leitura —
+nenhuma chamada aqui cancela, remarca ou envia mensagem.
+
+```json
+{
+  "message": "quais clientes não voltam há 45 dias?",
+  "history": [{ "role": "user", "text": "..." }, { "role": "assistant", "text": "..." }]
+}
+```
+
+`history` é opcional (máx. 16 turnos) — o cliente reenvia o que já foi dito,
+o servidor não guarda sessão.
+
+**200**
+
+```json
+{
+  "reply": "3 clientes não voltam há mais de 45 dias: ...",
+  "trace": [{ "name": "clientes_inativos", "input": { "days": 45 } }]
+}
+```
+
+`trace` lista as ferramentas que o modelo consultou para montar a resposta —
+o painel mostra isso como "Consultei: …" para dar transparência sobre a
+origem do número.
+
+**Erros relevantes**
+
+| Código | HTTP | Quando |
+|---|---|---|
+| `AI_NOT_CONFIGURED` | 503 | `ANTHROPIC_API_KEY` não definida no servidor |
+| `AI_UNAVAILABLE` | 502 | a Anthropic API falhou ou não respondeu |
+| `RATE_LIMITED` | 429 | mais de 15 perguntas por minuto do mesmo IP |
+
+Limite: 15 requisições por minuto por IP.

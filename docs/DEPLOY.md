@@ -21,6 +21,13 @@ BOOKING_TOKEN_SECRET     # 48+ bytes aleatórios
 APP_TIMEZONE             # America/Sao_Paulo
 ```
 
+Opcional — liga o assistente de IA do painel (docs/IA.md); sem ela, o resto
+da aplicação funciona normalmente:
+
+```
+ANTHROPIC_API_KEY
+```
+
 Gere o segredo:
 
 ```bash
